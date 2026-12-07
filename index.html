@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Code Studio</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d9622b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--tx:#1c1b18;--mu:#6b6a63;--ac:#d9622b;--bd:#e2e0d8;--cb:#1e1e24;--ct:#e8e6f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17171a;--card:#222226;--tx:#efede6;--mu:#9a988f;--bd:#34343a;--cb:#101014;--ct:#e8e6f0}}
+:root[data-theme="dark"]{--bg:#17171a;--card:#222226;--tx:#efede6;--mu:#9a988f;--bd:#34343a;--cb:#101014;--ct:#e8e6f0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 12px}
+h1 span{color:var(--ac)}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;padding:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.tab.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+button.b,select,input{font:inherit;padding:9px 12px;border-radius:9px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+button.b{cursor:pointer;font-weight:600}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+button:disabled{opacity:.5}
+textarea{width:100%;min-height:240px;resize:vertical;background:var(--cb);color:var(--ct);border:0;border-radius:10px;padding:12px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;tab-size:2}
+iframe{width:100%;height:300px;border:1px solid var(--bd);border-radius:10px;background:#fff}
+pre{margin:0;background:var(--cb);color:var(--ct);border-radius:10px;padding:12px;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+label{display:block;font-size:13px;color:var(--mu);margin:0 0 6px}
+.hid{display:none}
+.mu{color:var(--mu);font-size:14px}
+#prompt{min-height:90px;background:var(--card);color:var(--tx);border:1px solid var(--bd);font:16px/1.4 system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Code <span>Studio</span></h1>
+<div class="tabs">
+<button class="tab on" id="t1">Éditeur</button>
+<button class="tab" id="t2">Générateur</button>
+</div>
+
+<section id="p1">
+<div class="card">
+<div class="bar">
+<button class="b p" id="run">▶ Exécuter</button>
+<button class="b" id="reset">Réinitialiser</button>
+<button class="b" id="dl">Télécharger</button>
+</div>
+<textarea id="code" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+<p class="mu">HTML, CSS et JavaScript dans un seul fichier. Le résultat se met à jour tout seul quand tu écris.</p>
+</div>
+<div class="card"><label>Résultat</label><iframe id="out" sandbox="allow-scripts"></iframe></div>
+</section>
+
+<section id="p2" class="hid">
+<div class="card">
+<label for="prompt">Décris ce que tu veux créer</label>
+<textarea id="prompt" placeholder="Ex : une calculatrice de moyenne pour mes notes, avec un bouton Calculer"></textarea>
+<div class="bar" style="margin-top:10px">
+<select id="lang">
+<option value="html">HTML + CSS + JS</option>
+<option value="python">Python</option>
+<option value="javascript">JavaScript</option>
+<option value="sql">SQL</option>
+</select>
+<button class="b p" id="gen">Générer le code</button>
+</div>
+<p class="mu" id="msg"></p>
+</div>
+<div class="card hid" id="res">
+<label>Code généré</label>
+<pre id="gout"></pre>
+<div class="bar" style="margin-top:10px">
+<button class="b" id="copy">Copier</button>
+<button class="b p hid" id="toed">Ouvrir dans l’éditeur</button>
+</div>
+</div>
+</section>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const DEF='<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n<style>\n  body{font-family:sans-serif;text-align:center;padding:30px}\n  button{padding:10px 18px;font-size:16px}\n</style>\n</head>\n<body>\n  <h1 id="t">Bonjour !</h1>\n  <button onclick="document.getElementById(\'t\').textContent=\'Tu codes déjà 🎉\'">Clique ici</button>\n</body>\n</html>';
+const code=$('code'),out=$('out');
+let timer=null,lastGen='',lastLang='html';
+code.value=DEF;
+function run(){out.srcdoc=code.value}
+code.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,500)});
+code.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=code.selectionStart;code.setRangeText('  ',s,code.selectionEnd,'end')}});
+$('run').onclick=run;
+$('reset').onclick=()=>{code.value=DEF;run()};
+$('dl').onclick=()=>{
+  const u=URL.createObjectURL(new Blob([code.value],{type:'text/html'}));
+  const a=document.createElement('a');a.href=u;a.download='mon-code.html';document.body.appendChild(a);a.click();a.remove();
+};
+function tab(n){
+  $('p1').classList.toggle('hid',n!==1);$('p2').classList.toggle('hid',n!==2);
+  $('t1').classList.toggle('on',n===1);$('t2').classList.toggle('on',n===2);
+}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+
+let sample=null;
+$('gen').onclick=async()=>{
+  const q=$('prompt').value.trim();
+  if(!q){$('msg').textContent='Écris d’abord ce que tu veux créer.';return}
+  const lang=$('lang').value;
+  $('msg').textContent='';
+  $('gen').disabled=true;$('gen').textContent='Génération…';
+  try{
+    if(!sample&&typeof claude!=='undefined')sample=await claude.use('sample');
+    if(!sample){$('msg').textContent='La génération n’est pas disponible ici. Ouvre cette page depuis Claude.';return}
+    const instr=lang==='html'
+      ?'Réponds avec UN SEUL fichier HTML complet (doctype, CSS dans <style>, JS dans <script>), responsive.'
+      :'Réponds avec un programme '+lang+' complet et simple.';
+    const r=await sample('Tu es un assistant de programmation pour débutants. '+instr+' Écris les commentaires du code en français. Réponds UNIQUEMENT avec le code, sans texte avant ou après et sans balises markdown.\n\nDemande : '+q,{cache:false});
+    let t=(r.text||'').trim().replace(/^```[a-z]*\n?/i,'').replace(/```\s*$/,'').trim();
+    lastGen=t;lastLang=lang;
+    $('gout').textContent=t;
+    $('res').classList.remove('hid');
+    $('toed').classList.toggle('hid',lang!=='html');
+  }catch(e){
+    $('msg').textContent=e&&e.code==='rate_limited'?'Trop de demandes, réessaie dans un instant.':'Échec de la génération. Réessaie.';
+  }finally{$('gen').disabled=false;$('gen').textContent='Générer le code'}
+};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(lastGen);$('copy').textContent='Copié ✓'}
+  catch(e){const r=document.createRange();r.selectNodeContents($('gout'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('copy').textContent='Sélectionné'}
+  setTimeout(()=>$('copy').textContent='Copier',1500);
+};
+$('toed').onclick=()=>{code.value=lastGen;run();tab(1)};
+run();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
